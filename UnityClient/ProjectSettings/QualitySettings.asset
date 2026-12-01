@@ -1,0 +1,14 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!47 &1
+QualitySettings:
+  m_CurrentQuality: 3
+  m_QualitySettings:
+  - name: Low
+    shadowDistance: 40
+  - name: Medium
+    shadowDistance: 90
+  - name: High
+    shadowDistance: 180
+  - name: Ultra RTX 4K
+    shadowDistance: 350

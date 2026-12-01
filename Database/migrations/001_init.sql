@@ -1,0 +1,1 @@
+INSERT INTO players (player_id, username, level, coins) VALUES ('admin_architect', 'Durbek_Architect', 50, 1000000) ON CONFLICT DO NOTHING;

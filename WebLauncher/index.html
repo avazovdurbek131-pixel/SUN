@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MINECRAFT ULTIMATE 3D — Ultra Open World Engine</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { overflow: hidden; background: #0a0e17; color: #fff; user-select: none; }
+    #canvas-container { position: fixed; inset: 0; }
+    #crosshair { position: fixed; top: 50%; left: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); pointer-events: none; }
+    #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.85); }
+    #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
+    #crosshair::after { left: 8px; top: 0; width: 2px; height: 18px; }
+    #top-bar { position: fixed; top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; pointer-events: auto; }
+    .glass-panel { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 12px 16px; }
+    #hotbar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
+    .slot { width: 56px; height: 56px; border-radius: 10px; background: rgba(15,23,42,0.85); border: 2px solid rgba(148,163,184,0.35); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; cursor: pointer; }
+    .slot.active { border-color: #38bdf8; transform: translateY(-4px); }
+    .color-dot { width: 22px; height: 22px; border-radius: 5px; margin-bottom: 4px; }
+    #chat-box { position: fixed; bottom: 92px; left: 14px; width: 340px; pointer-events: auto; }
+    #chat-messages { height: 130px; overflow-y: auto; font-size: 13px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 4px; }
+    #chat-input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #334155; background: rgba(2,6,23,0.9); color: #fff; }
+    #main-menu { position: fixed; inset: 0; background: radial-gradient(circle, rgba(15,23,42,0.85), rgba(2,6,23,0.97)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 50; }
+    h1 { font-size: 40px; background: linear-gradient(90deg, #38bdf8, #818cf8, #34d399); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .menu-grid { display: grid; grid-template-columns: repeat(2, 220px); gap: 12px; }
+    button.btn { padding: 12px 18px; border-radius: 10px; border: 1px solid rgba(56,189,248,0.4); background: rgba(30,41,59,0.9); color: #fff; font-weight: 600; cursor: pointer; }
+    button.btn:hover { background: #0284c7; }
+    input.txt { padding: 8px 12px; border-radius: 8px; background: #0f172a; color: #fff; border: 1px solid #334155; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="main-menu">
+    <h1>MINECRAFT ULTIMATE 3D</h1>
+    <input id="username-input" class="txt" value="Durbek_Pro" placeholder="O'yinchi nomi" />
+    <div class="menu-grid">
+      <button class="btn" onclick="launchGame('Survival')">⚔️ Survival Mode</button>
+      <button class="btn" onclick="launchGame('Creative')">🏗️ Creative Mode</button>
+      <button class="btn" onclick="launchGame('Multiplayer')">🌐 Multiplayer World</button>
+      <button class="btn" onclick="launchGame('1v1')">🏆 1 vs 1 PvP Arena</button>
+      <button class="btn" onclick="launchGame('ZombieSurvival')">🧟 Zombie Survival</button>
+      <button class="btn" onclick="launchGame('StoryMode')">📖 Story Mode</button>
+    </div>
+  </div>
+  <div id="hud">
+    <div id="crosshair"></div>
+    <div id="top-bar">
+      <div class="glass-panel">
+        <div><strong id="hud-mode">Mode: Survival</strong> | <span id="net-status" style="color:#34d399;">● Ready</span></div>
+        <div style="font-size:12px; color:#cbd5e1; margin-top:4px;" id="hud-coords">XYZ: 0, 14, 12</div>
+        <div style="margin-top:8px; display:flex; gap:6px;">
+          <button class="btn" style="padding:5px 10px; font-size:12px;" onclick="toggleWeather()">🌦️ Ob-havo</button>
+          <button class="btn" style="padding:5px 10px; font-size:12px;" onclick="queueArena('1v1')">⚔️ 1v1 Queue</button>
+          <button class="btn" style="padding:5px 10px; font-size:12px;" onclick="spawnVehicle()">🏎️ Cyber-Car</button>
+        </div>
+      </div>
+      <div class="glass-panel" style="font-size:12px;">WASD: Yurish | Space: Tepaga | Shift: Pastga<br/>Chap tugma: Buzish | O'ng tugma: Qurish</div>
+    </div>
+    <div id="chat-box" class="glass-panel">
+      <div id="chat-messages"></div>
+      <input id="chat-input" placeholder="Chatga yozing..." />
+    </div>
+    <div id="hotbar"></div>
+  </div>
+  <script>
+    const BLOCK_TYPES = [
+      { id: 1, name: "Grass", color: 0x22c55e, hex: "#22c55e" },
+      { id: 3, name: "Stone", color: 0x64748b, hex: "#64748b" },
+      { id: 16, name: "Concrete", color: 0xe2e8f0, hex: "#e2e8f0" },
+      { id: 17, name: "Glass", color: 0x38bdf8, hex: "#38bdf8" },
+      { id: 19, name: "Solar", color: 0x1d4ed8, hex: "#1d4ed8" },
+      { id: 14, name: "Diamond", color: 0x2dd4bf, hex: "#2dd4bf" }
+    ];
+    let selectedSlot = 0, scene, camera, renderer, sunLight, raycaster, ws = null;
+    let blocks = new Map(), blockMeshes = new Map(), keys = {};
+    let playerId = "web_" + Math.random().toString(36).substring(2, 9), username = "Durbek_Pro";
+    let yaw = 0, pitch = 0, isRaining = false;
+
+    const hotbarEl = document.getElementById("hotbar");
+    BLOCK_TYPES.forEach((b, i) => {
+      const d = document.createElement("div");
+      d.className = "slot" + (i === 0 ? " active" : "");
+      d.innerHTML = `<div class="color-dot" style="background:${b.hex}"></div><span>${i+1}. ${b.name}</span>`;
+      d.onclick = () => { selectedSlot = i; document.querySelectorAll(".slot").forEach((el, j) => el.classList.toggle("active", j === i)); };
+      hotbarEl.appendChild(d);
+    });
+
+    function addChat(s, t) {
+      const box = document.getElementById("chat-messages");
+      const l = document.createElement("div");
+      l.innerHTML = `<strong style="color:#38bdf8">[${s}]:</strong> ${t}`;
+      box.appendChild(l); box.scrollTop = box.scrollHeight;
+    }
+
+    function launchGame(mode) {
+      username = document.getElementById("username-input").value || "Player";
+      document.getElementById("hud-mode").textContent = "Mode: " + mode;
+      document.getElementById("main-menu").style.display = "none";
+      scene = new THREE.Scene(); scene.background = new THREE.Color(0x7dd3fc);
+      camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 500);
+      camera.position.set(0, 14, 12);
+      renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(innerWidth, innerHeight);
+      document.getElementById("canvas-container").appendChild(renderer.domElement);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+      sunLight = new THREE.DirectionalLight(0xfffbeb, 1.1); sunLight.position.set(40, 80, 30); scene.add(sunLight);
+      raycaster = new THREE.Raycaster();
+
+      for (let x = -20; x <= 20; x++) for (let z = -20; z <= 20; z++) {
+        const h = Math.floor(Math.sin(x * 0.15) * 2 + Math.cos(z * 0.15) * 2) + 4;
+        for (let y = 0; y <= h; y++) placeBlockLocal(x, y, z, y === h ? 1 : 3, false);
+      }
+
+      renderer.domElement.addEventListener("click", () => renderer.domElement.requestPointerLock());
+      document.addEventListener("mousemove", (e) => {
+        if (document.pointerLockElement === renderer.domElement) {
+          yaw -= e.movementX * 0.0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022));
+        }
+      });
+      window.addEventListener("mousedown", (e) => {
+        if (document.pointerLockElement !== renderer.domElement) return;
+        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+        const hits = raycaster.intersectObjects(Array.from(blockMeshes.values()));
+        if (hits.length > 0) {
+          const p = hits[0].object.position;
+          if (e.button === 0) removeBlockLocal(p.x, p.y, p.z, true);
+          else if (e.button === 2) { const n = hits[0].face.normal; placeBlockLocal(p.x + n.x, p.y + n.y, p.z + n.z, BLOCK_TYPES[selectedSlot].id, true); }
+        }
+      });
+      window.addEventListener("contextmenu", e => e.preventDefault());
+      window.addEventListener("keydown", e => { if (document.activeElement !== document.getElementById("chat-input")) keys[e.code] = true; });
+      window.addEventListener("keyup", e => keys[e.code] = false);
+
+      try {
+        ws = new WebSocket((location.protocol === "https:" ? "wss:" : "ws:") + "//" + (location.host || "localhost:8080"));
+        ws.onopen = () => { document.getElementById("net-status").textContent = "● Multiplayer Connected"; ws.send(JSON.stringify({ type: "JOIN", playerId, username, mode })); };
+        ws.onmessage = (ev) => {
+          const pkt = JSON.parse(ev.data);
+          if (pkt.type === "BLOCK_UPDATE" && pkt.playerId !== playerId) pkt.blockId === 0 ? removeBlockLocal(pkt.bx, pkt.by, pkt.bz, false) : placeBlockLocal(pkt.bx, pkt.by, pkt.bz, pkt.blockId, false);
+          else if (pkt.type === "CHAT") addChat(pkt.username, pkt.message);
+        };
+      } catch {}
+      animate();
+    }
+
+    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    function placeBlockLocal(x, y, z, id, sync) {
+      const k = `${x},${y},${z}`; if (blocks.has(k)) removeBlockLocal(x, y, z, false);
+      const def = BLOCK_TYPES.find(b => b.id === id) || BLOCK_TYPES[1];
+      const m = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: def.color }));
+      m.position.set(x, y, z); scene.add(m); blocks.set(k, id); blockMeshes.set(k, m);
+      if (sync && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "BLOCK_UPDATE", playerId, bx: x, by: y, bz: z, blockId: id }));
+    }
+    function removeBlockLocal(x, y, z, sync) {
+      const k = `${x},${y},${z}`;
+      if (blockMeshes.has(k)) {
+        scene.remove(blockMeshes.get(k)); blockMeshes.delete(k); blocks.delete(k);
+        if (sync && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "BLOCK_UPDATE", playerId, bx: x, by: y, bz: z, blockId: 0 }));
+      }
+    }
+    function spawnVehicle() {
+      const car = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 4.2), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+      car.position.set(camera.position.x + 3, camera.position.y, camera.position.z - 4); scene.add(car);
+    }
+    function toggleWeather() { isRaining = !isRaining; scene.background = new THREE.Color(isRaining ? 0x1e293b : 0x7dd3fc); }
+    function queueArena(t) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "QUEUE_ARENA", playerId, username, mode: t })); }
+    document.getElementById("chat-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.value.trim()) {
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "CHAT", playerId, username, message: e.target.value }));
+        else addChat(username, e.target.value);
+        e.target.value = "";
+      }
+    });
+    function animate() {
+      requestAnimationFrame(animate);
+      camera.rotation.order = "YXZ"; camera.rotation.y = yaw; camera.rotation.x = pitch;
+      const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      const rgt = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      if (keys["KeyW"]) camera.position.addScaledVector(fwd, 0.22);
+      if (keys["KeyS"]) camera.position.addScaledVector(fwd, -0.22);
+      if (keys["KeyA"]) camera.position.addScaledVector(rgt, -0.22);
+      if (keys["KeyD"]) camera.position.addScaledVector(rgt, 0.22);
+      if (keys["Space"]) camera.position.y += 0.22;
+      if (keys["ShiftLeft"]) camera.position.y -= 0.22;
+      document.getElementById("hud-coords").textContent = `XYZ: ${camera.position.x.toFixed(1)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(1)}`;
+      renderer.render(scene, camera);
+    }
+  </script>
+</body>
+</html>
